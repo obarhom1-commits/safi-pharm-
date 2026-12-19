@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F2922" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Safi Pharm" />
+  <title>صيدلية صافي فارم — سحابي</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    body {
+      font-family: 'Tajawal', system-ui, -apple-system, sans-serif;
+      font-variant-numeric: tabular-nums lining-nums;
+      background-color: #F4F7F6;
+      color: #0F172A;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    input, select, button { font-size: 16px; }
+    @media (min-width: 768px) { input, select, button { font-size: 14px; } }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- رأس التطبيق -->
+  <header class="sticky top-0 z-20 bg-white border-b border-slate-200">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h1 class="text-base sm:text-lg font-extrabold text-slate-900">صيدلية صافي فارم</h1>
+        <p class="text-xs font-semibold text-teal-800">المشروع: safi-pharm-cloud</p>
+      </div>
+
+      <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+        <button type="button" id="btn-pos" onclick="goTab('pos')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold cursor-pointer">فاتورة</button>
+        <button type="button" id="btn-inv" onclick="goTab('inv')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold cursor-pointer">المخزون</button>
+        <button type="button" id="btn-sales" onclick="goTab('sales')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold cursor-pointer">المبيعات</button>
+      </div>
+
+      <span id="sync-status" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-50 text-amber-900 border border-amber-200">
+        جاري الاتصال...
+      </span>
+    </div>
+  </header>
+
+  <div id="toast-box" class="fixed bottom-4 left-4 right-4 sm:right-auto sm:left-6 sm:w-80 z-50 space-y-2 pointer-events-none"></div>
+
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-5">
+
+    <!-- تبويب الفاتورة -->
+    <section id="tab-pos" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900 border-b border-slate-100 pb-2.5">إضافة صنف للفاتورة</h2>
+
+        <div>
+          <label for="pos-search" class="block text-xs font-bold text-slate-700 mb-1">بحث</label>
+          <input id="pos-search" type="text" oninput="fillItems()" placeholder="ابحث باسم الصنف..." class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 outline-none focus:border-teal-700" />
+        </div>
+
+        <div>
+          <label for="pos-item" class="block text-xs font-bold text-slate-700 mb-1">الصنف</label>
+          <select id="pos-item" onchange="syncPrice()" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-bold outline-none focus:border-teal-700"></select>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label for="pos-unit" class="block text-xs font-bold text-slate-700 mb-1">الوحدة</label>
+            <select id="pos-unit" onchange="syncPrice()" class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2.5 font-bold outline-none">
+              <option value="strip">شريط</option>
+              <option value="tablet">حبة</option>
+              <option value="box">علبة</option>
+            </select>
+          </div>
+          <div>
+            <label for="pos-qty" class="block text-xs font-bold text-slate-700 mb-1">الكمية</label>
+            <input id="pos-qty" type="number" min="1" value="1" class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2.5 text-center font-extrabold outline-none" />
+          </div>
+          <div>
+            <label for="pos-price" class="block text-xs font-bold text-slate-700 mb-1">السعر (₪)</label>
+            <input id="pos-price" type="number" step="0.01" min="0" class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2.5 font-extrabold text-teal-800 outline-none" />
+          </div>
+        </div>
+
+        <button type="button" onclick="addLine()" class="w-full py-3 rounded-xl bg-[#0F2922] hover:bg-[#163B31] text-white font-extrabold text-sm cursor-pointer">
+          + إضافة للفاتورة
+        </button>
+      </div>
+
+      <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+          <h2 class="text-base font-extrabold text-slate-900">الفاتورة الحالية</h2>
+          <button type="button" onclick="clearLines()" class="text-xs font-bold text-rose-700 hover:bg-rose-50 px-2.5 py-1 rounded-lg cursor-pointer">تفريغ</button>
+        </div>
+
+        <div id="pos-lines" class="space-y-2 max-h-64 overflow-y-auto">
+          <p class="text-center py-6 text-xs text-slate-400 font-bold">لا توجد أصناف</p>
+        </div>
+
+        <div>
+          <label for="pos-pay" class="block text-xs font-bold text-slate-700 mb-1">صندوق الدفع</label>
+          <select id="pos-pay" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 font-bold outline-none">
+            <option value="نقدي">نقدي</option>
+            <option value="بال باي">بال باي</option>
+            <option value="جوال باي">جوال باي</option>
+            <option value="بنك فلسطين">بنك فلسطين</option>
+            <option value="آجل">آجل</option>
+          </select>
+        </div>
+
+        <div class="rounded-xl bg-[#0F2922] text-white p-4 flex items-center justify-between">
+          <span class="text-sm font-bold">الإجمالي:</span>
+          <span id="pos-total" class="text-xl font-extrabold text-emerald-300">0.00 ₪</span>
+        </div>
+
+        <button type="button" id="pos-save" onclick="saveSale()" disabled class="w-full py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-extrabold text-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+          حفظ الفاتورة
+        </button>
+      </div>
+    </section>
+
+    <!-- تبويب المخزون -->
+    <section id="tab-inv" class="hidden space-y-4">
+      <form onsubmit="addItem(event)" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+        <div class="lg:col-span-2">
+          <label for="i-name" class="block text-xs font-bold text-slate-700 mb-1">اسم الصنف</label>
+          <input id="i-name" type="text" required placeholder="مثال: Panadol Extra" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 outline-none" />
+        </div>
+        <div>
+          <label for="i-strips" class="block text-xs font-bold text-slate-700 mb-1">أشرطة/علبة</label>
+          <input id="i-strips" type="number" min="0" value="3" oninput="calcPreview()" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 font-bold outline-none" />
+        </div>
+        <div>
+          <label for="i-tabs" class="block text-xs font-bold text-slate-700 mb-1">حبات/شريط</label>
+          <input id="i-tabs" type="number" min="1" value="10" required oninput="calcPreview()" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 font-bold outline-none" />
+        </div>
+        <div>
+          <label for="i-pstrip" class="block text-xs font-bold text-slate-700 mb-1">سعر الشريط (₪)</label>
+          <input id="i-pstrip" type="number" step="0.01" min="0.01" required oninput="calcPreview()" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 font-bold text-teal-800 outline-none" />
+        </div>
+        <div>
+          <label for="i-qstrips" class="block text-xs font-bold text-slate-700 mb-1">الكمية (شريط)</label>
+          <input id="i-qstrips" type="number" min="0" value="10" required class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 font-bold outline-none" />
+        </div>
+        <div class="sm:col-span-2 lg:col-span-6 flex flex-wrap items-center justify-between gap-2 pt-1">
+          <span id="i-preview" class="text-xs font-bold text-teal-900">حبة: 0.00 ₪ • علبة: 0.00 ₪</span>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-extrabold cursor-pointer">+ حفظ الصنف</button>
+        </div>
+      </form>
+      <div id="inv-box" class="space-y-2"></div>
+    </section>
+
+    <!-- تبويب المبيعات -->
+    <section id="tab-sales" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span class="text-xs font-bold text-slate-500">إجمالي المبيعات</span>
+          <p id="s-sum" class="text-2xl font-extrabold text-teal-800">0.00 ₪</p>
+        </div>
+        <button type="button" onclick="exportJson()" class="px-4 py-2.5 rounded-xl bg-[#0F2922] text-white text-xs font-extrabold cursor-pointer">تصدير JSON</button>
+      </div>
+      <div id="sales-box" class="space-y-2"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDTgoQv2TNcxdf6bq5bl5BPnyz27CHHpcY",
+      authDomain: "safi-pharm-cloud.firebaseapp.com",
+      projectId: "safi-pharm-cloud",
+      storageBucket: "safi-pharm-cloud.firebasestorage.app",
+      messagingSenderId: "332002142796",
+      appId: "1:332002142796:web:e8c3a3925bfcf5ff06e2e9",
+      measurementId: "G-H8D5EF8SCB"
+    };
+
+    const KEY_INV = 'safi_cloud_new_inv_v1';
+    const KEY_SLS = 'safi_cloud_new_sls_v1';
+    const SEED = [
+      { id: '1', name: 'Panadol Extra', strips: 3, tabs: 10, pStrip: 15, pTab: 1.5, pBox: 45, stockTabs: 60 },
+      { id: '2', name: 'Augmentin 1g', strips: 2, tabs: 7, pStrip: 35, pTab: 5, pBox: 70, stockTabs: 28 }
+    ];
+
+    let inv = [];
+    let sls = [];
+    let lines = [];
+    let db = null;
+    let uid = null;
+    let applyingRemote = false;
+
+    const eng = s => String(s ?? '').replace(/[٠-٩]/g, d => '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)]);
+    const ils = n => eng((Number(n) || 0).toFixed(2)) + ' ₪';
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    function toast(msg) {
+      const box = document.getElementById('toast-box');
+      if (!box) return;
+      const el = document.createElement('div');
+      el.className = 'bg-[#0F2922] text-white text-xs sm:text-sm font-bold px-4 py-3 rounded-xl shadow-lg border-r-4 border-emerald-400';
+      el.textContent = eng(msg);
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 2200);
+    }
+
+    function setStatus(txt, ok) {
+      const el = document.getElementById('sync-status');
+      if (!el) return;
+      el.textContent = txt;
+      el.className = ok
+        ? 'text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-200'
+        : 'text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-50 text-amber-900 border border-amber-200';
+    }
+
+    function loadLocal() {
+      try {
+        inv = JSON.parse(localStorage.getItem(KEY_INV) || 'null') || SEED.slice();
+        sls = JSON.parse(localStorage.getItem(KEY_SLS) || 'null') || [];
+      } catch {
+        inv = SEED.slice();
+        sls = [];
+      }
+    }
+
+    async function save() {
+      try {
+        localStorage.setItem(KEY_INV, JSON.stringify(inv));
+        localStorage.setItem(KEY_SLS, JSON.stringify(sls));
+      } catch {}
+      if (db && uid && !applyingRemote) {
+        try {
+          await setDoc(doc(db, 'safi_pharm_users', uid), { inv, sls, updatedAt: new Date().toISOString() }, { merge: true });
+          setStatus('متزامن سحابياً', true);
+        } catch {
+          setStatus('محلي (تحقق من Rules)', false);
+        }
+      }
+    }
+
+    window.goTab = function (t) {
+      ['pos', 'inv', 'sales'].forEach(k => {
+        document.getElementById('tab-' + k)?.classList.toggle('hidden', k !== t);
+        const btn = document.getElementById('btn-' + k);
+        if (btn) btn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold cursor-pointer ' + (k === t ? 'bg-teal-700 text-white' : 'text-slate-600');
+      });
+      if (t === 'pos') fillItems();
+      if (t === 'inv') renderInv();
+      if (t === 'sales') renderSls();
+    };
+
+    window.calcPreview = function () {
+      const strips = Math.max(0, parseInt(document.getElementById('i-strips')?.value, 10) || 0);
+      const tabs = Math.max(1, parseInt(document.getElementById('i-tabs')?.value, 10) || 1);
+      const pStrip = Math.max(0, parseFloat(document.getElementById('i-pstrip')?.value) || 0);
+      document.getElementById('i-preview').textContent = eng(`حبة: ${(pStrip / tabs).toFixed(2)} ₪ • علبة: ${(pStrip * (strips || 1)).toFixed(2)} ₪`);
+    };
+
+    window.addItem = function (e) {
+      e.preventDefault();
+      const name = (document.getElementById('i-name')?.value || '').trim();
+      const strips = Math.max(0, parseInt(document.getElementById('i-strips')?.value, 10) || 0);
+      const tabs = Math.max(1, parseInt(document.getElementById('i-tabs')?.value, 10) || 1);
+      const pStrip = Math.max(0, parseFloat(document.getElementById('i-pstrip')?.value) || 0);
+      const qStrips = Math.max(0, parseInt(document.getElementById('i-qstrips')?.value, 10) || 0);
+      if (!name || pStrip <= 0) return;
+
+      inv.unshift({ id: String(Date.now()), name, strips, tabs, pStrip, pTab: pStrip / tabs, pBox: pStrip * (strips || 1), stockTabs: qStrips * tabs });
+      save();
+      e.target.reset();
+      calcPreview();
+      renderInv();
+      fillItems();
+      toast('تم حفظ الصنف');
+    };
+
+    function renderInv() {
+      const box = document.getElementById('inv-box');
+      if (!box) return;
+      box.innerHTML = inv.map(x => `
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 flex items-center justify-between">
+          <div><strong class="text-sm">${esc(x.name)}</strong><p class="text-xs text-slate-500">${eng(`شريط: ${Number(x.pStrip).toFixed(2)} ₪ • حبة: ${Number(x.pTab).toFixed(2)} ₪`)}</p></div>
+          <span class="text-xs font-extrabold bg-teal-50 text-teal-800 px-3 py-1.5 rounded-lg">${eng(x.stockTabs + ' حبة')}</span>
+        </div>
+      `).join('');
+    }
+
+    window.fillItems = function () {
+      const sel = document.getElementById('p-item') || document.getElementById('pos-item');
+      if (!sel) return;
+      const q = (document.getElementById('pos-search')?.value || '').trim().toLowerCase();
+      const prev = sel.value;
+      const list = inv.filter(x => !q || x.name.toLowerCase().includes(q));
+      sel.innerHTML = '';
+      list.forEach(x => {
+        const o = document.createElement('option');
+        o.value = x.id;
+        o.textContent = eng(`${x.name} (${x.stockTabs} حبة)`);
+        sel.appendChild(o);
+      });
+      if (list.some(x => x.id === prev)) sel.value = prev;
+      syncPrice();
+    };
+
+    window.syncPrice = function () {
+      const sel = document.getElementById('pos-item');
+      const unit = document.getElementById('pos-unit')?.value || 'strip';
+      const priceEl = document.getElementById('pos-price');
+      const x = inv.find(i => i.id === sel?.value);
+      if (!x || !priceEl) return;
+      const val = unit === 'strip' ? x.pStrip : unit === 'box' ? x.pBox : x.pTab;
+      priceEl.value = eng(Number(val).toFixed(2));
+    };
+
+    function factor(x, u) {
+      return u === 'strip' ? (x.strips > 0 ? x.tabs : 1) : u === 'box' ? x.tabs * (x.strips || 1) : 1;
+    }
+
+    window.addLine = function () {
+      const x = inv.find(i => i.id === document.getElementById('pos-item')?.value);
+      if (!x) return toast('اختر صنفاً');
+      const u = document.getElementById('pos-unit')?.value || 'strip';
+      const qty = Math.max(1, parseInt(document.getElementById('pos-qty')?.value, 10) || 1);
+      const price = parseFloat(document.getElementById('pos-price')?.value);
+      if (isNaN(price) || price <= 0) return toast('أدخل سعراً صحيحاً');
+      const needTabs = qty * factor(x, u);
+      const usedTabs = lines.filter(l => l.itemId === x.id).reduce((s, l) => s + l.needTabs, 0);
+      if (needTabs > x.stockTabs - usedTabs) return toast('الكمية غير متوفرة');
+      lines.push({ id: String(Date.now() + Math.random()), itemId: x.id, name: x.name, u, qty, needTabs, price, sum: qty * price });
+      renderLines();
+    };
+
+    window.clearLines = function () { lines = []; renderLines(); };
+
+    function renderLines() {
+      const box = document.getElementById('pos-lines');
+      const btn = document.getElementById('pos-save');
+      if (!box || !btn) return;
+      if (!lines.length) {
+        box.innerHTML = '<p class="text-center py-6 text-xs text-slate-400 font-bold">لا توجد أصناف</p>';
+        document.getElementById('pos-total').textContent = ils(0);
+        btn.disabled = true;
+        return;
+      }
+      btn.disabled = false;
+      let tot = 0;
+      box.innerHTML = lines.map(l => {
+        tot += l.sum;
+        return `<div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs">
+          <div><strong>${esc(l.name)}</strong><span class="block text-slate-500">${eng(`${l.qty} × ${l.price.toFixed(2)} ₪`)}</span></div>
+          <strong>${ils(l.sum)}</strong>
+        </div>`;
+      }).join('');
+      document.getElementById('pos-total').textContent = ils(tot);
+    }
+
+    window.saveSale = function () {
+      if (!lines.length) return;
+      let tot = 0;
+      lines.forEach(l => {
+        tot += l.sum;
+        const x = inv.find(i => i.id === l.itemId);
+        if (x) x.stockTabs = Math.max(0, x.stockTabs - l.needTabs);
+      });
+      const d = new Date();
+      sls.unshift({ id: String(Date.now()), num: sls.length + 101, pay: document.getElementById('pos-pay')?.value || 'نقدي', dt: eng(`${d.toLocaleDateString('en-GB')} ${d.toTimeString().slice(0, 5)}`), tot });
+      lines = [];
+      save();
+      renderLines();
+      fillItems();
+      toast('تم حفظ الفاتورة');
+    };
+
+    function renderSls() {
+      const box = document.getElementById('sales-box');
+      if (!box) return;
+      let sum = 0;
+      sls.forEach(s => sum += Number(s.tot) || 0);
+      document.getElementById('s-sum').textContent = ils(sum);
+      box.innerHTML = sls.length ? sls.map(s => `
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 flex items-center justify-between">
+          <div><strong>${eng('#' + s.num)} • ${esc(s.pay)}</strong><p class="text-xs text-slate-500">${esc(s.dt)}</p></div>
+          <strong class="text-base text-teal-800">${ils(s.tot)}</strong>
+        </div>
+      `).join('') : '<p class="text-center py-6 text-xs text-slate-400 font-bold">لا توجد مبيعات</p>';
+    }
+
+    window.exportJson = function () {
+      const blob = new Blob([JSON.stringify({ inv, sls }, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'safi-pharm-backup.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    loadLocal();
+    calcPreview();
+    goTab('pos');
+    renderLines();
+
+    try {
+      const app = initializeApp(firebaseConfig);
+      const auth = getAuth(app);
+      db = getFirestore(app);
+      onAuthStateChanged(auth, (user) => {
+        if (!user) return;
+        uid = user.uid;
+        onSnapshot(doc(db, 'safi_pharm_users', uid), (snap) => {
+          if (!snap.exists()) return;
+          const data = snap.data() || {};
+          applyingRemote = true;
+          if (Array.isArray(data.inv)) inv = data.inv;
+          if (Array.isArray(data.sls)) sls = data.sls;
+          localStorage.setItem(KEY_INV, JSON.stringify(inv));
+          localStorage.setItem(KEY_SLS, JSON.stringify(sls));
+          fillItems();
+          renderInv();
+          renderSls();
+          applyingRemote = false;
+          setStatus('متزامن سحابياً', true);
+        }, () => setStatus('محلي (تحقق من Rules)', false));
+      });
+      await signInAnonymously(auth);
+    } catch {
+      setStatus('وضع محلي', false);
+    }
+  </script>
+</body>
+</html>
